@@ -24,7 +24,7 @@ PILOT61 = "T2_2_PILOTO_M6_EJECUCION_20261115/corrida"
 CODE61 = WORK / "T2_2_CODIGO_PILOTO_20261115"
 ACTIONS = ("rapido","tasas","f17","sectores","regional","piloto","marca-tasas","marca-circuito","path25","comparaciones",
            "splitting-225","dss-225","splitting-61","tiras-1","tiras-2","catalogos","pdf",
-           "revision-v2","postseleccion-v2","meister-225")
+           "revision-v2","postseleccion-v2","meister-225","kunlun")
 
 def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
@@ -48,7 +48,7 @@ def integrity():
                 raise ValueError(f"SHA-256 diferente: {name}")
     print(f"{len(manifest)} ficheros verificados por SHA-256.",flush=True)
 
-def run(action, out, previous):
+def run(action, out, previous, kunlun_dir=None):
     logs = []
     python = [sys.executable,"-E","-s","-B","-X","utf8"]
     env = os.environ.copy()
@@ -86,6 +86,17 @@ def run(action, out, previous):
         strips = read(out/"tablas_tiras/POSTPROCESSING.json")
         print(f"  Tiras: {strips['circuit_rows']} filas. Figuras 5–7: "
               f"{summary['coordenadas_cotejadas']} valores cotejados.",flush=True)
+    elif action=="kunlun":
+        folder = ROOT/"kunlun"
+        args = [kunlun_dir] if kunlun_dir else []
+        py(folder/"pilot.py", *args)
+        result = out/"kunlun.json"
+        shutil.copyfile(out/logs[-1], result)
+        scientific_equal(result, folder/"results.json")
+        obs = read(result)["pooled"]
+        print(f"  Kunlun: {obs['silent_total']}/{obs['shots']} before flag, "
+              f"{obs['silent_kept']}/{obs['kept']} retained, "
+              f"{obs['discarded_fraction']:.2%} discarded.", flush=True)
     elif action=="tasas":
         py(CERT/"f17/verify.py")
         for name in ("verify_first_contact","verify_fibres","verificar_FASE5_circuito_propagacion",
@@ -211,11 +222,17 @@ def main():
                         help="New output directory outside the source tree.")
     parser.add_argument("--previa",type=Path,metavar="DIR",
                         help="Completed tiras-1 output directory, required for tiras-2.")
+    parser.add_argument("--kunlun-dir", type=Path, metavar="DIR",
+                        help="Use the extracted 18_4_4 directory for kunlun instead of downloading inputs.")
     rates = parser.add_argument_group("regional", "Bernoulli interval on the two published codes")
     rates.add_argument("--qubits", type=int, choices=(225, 900), help="Code size for regional.")
     rates.add_argument("--p", metavar="RATE", help="Independent data fault probability.")
     rates.add_argument("--q", metavar="RATE", help="Independent readout fault probability.")
     args = parser.parse_args()
+    if args.kunlun_dir is not None:
+        if args.accion != "kunlun" or not args.kunlun_dir.is_dir():
+            parser.error("--kunlun-dir requires the kunlun action and an existing 18_4_4 directory.")
+        args.kunlun_dir = args.kunlun_dir.resolve()
     if sys.version_info<(3,12) or sys.maxsize<=2**32 or not __debug__:
         parser.error("Use 64-bit Python 3.12 or later with assertions enabled.")
     if args.accion in ("path25","splitting-61","splitting-225","tiras-1","tiras-2","catalogos") and os.name!="nt":
@@ -256,7 +273,7 @@ def main():
     result={"accion":args.accion, "python":platform.python_version(), "plataforma":platform.platform()}
     try:
         if regional is None:
-            result["registros"]=run(args.accion,out,args.previa.resolve() if args.previa else None)
+            result["registros"]=run(args.accion,out,args.previa.resolve() if args.previa else None,args.kunlun_dir)
         else:
             result["regional"] = regional
             print(json.dumps(regional, indent=2))

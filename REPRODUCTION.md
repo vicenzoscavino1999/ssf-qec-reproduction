@@ -2,9 +2,9 @@
 
 ## 1. Check the archived results
 
-Use software release **4** (Git tag `circuit-postselection-v4`), cited in
+Use software release **5** (Git tag `circuit-postselection-v5`), cited in
 Appendix F of the [manuscript](manuscrito/Silent_logical_failure_in_small_set_flip_decoding.pdf).
-Download `ssf-qec-reproduction-v4.zip` from [Zenodo release 4](https://doi.org/10.5281/zenodo.24548710) or use the tagged Git checkout. Both include the 225-qubit postselection comparisons and their reference data. Section 4 covers the large catalogues for the full strip runs.
+Download `ssf-qec-reproduction-v5.zip` from [Zenodo release 5](https://doi.org/10.5281/zenodo.25109310) or use the tagged Git checkout. Both include the postselection comparisons and the [Kunlun reanalysis](#kunlun-records-in-table-3). The Kunlun command reads three public input files from the experimental authors. Section 4 covers the large catalogues for the full strip runs.
 
 Open a terminal beside `reproducir.py` and run these two commands with
 64-bit Python 3.12 and assertions enabled. Both use the standard library.
@@ -36,6 +36,7 @@ Run `python reproducir.py ACTION` with the action in the middle column. Output p
 | Distance-six codes, Table 2 and Figure 5(b) | `sectores` | `censo/resultado_225.json` and `censo/resultado_900.json` give the counts from the two code seeds. Two data faults and one wrong readout give 324 silent inputs on 225 qubits and 864 on 900. |
 | Bernoulli flag, Table 3 and Appendix E.1.3. Higher rates, Appendix E.2.1 | `marca-tasas` | Repeats the census and orbit counts. `marca-tasas.json` gives the discard and retained-risk bounds. At `(p,q) = (1e-4,1e-3)` the 225-qubit estimate has relative error below 5.396%. [Output fields](sectores/flag_rates/README.txt) |
 | Circuit flag, Table 3 and Appendix E.1.4 | `marca-circuito` | `marca-circuito.json` gives all eight circuit rows. At `(r_c,r_m) = (2e-7,1e-5)` with VV first, fewer than 48 rounds per million are discarded and the silent-failure risk per retained round falls by a factor of at least 257. |
+| Kunlun observations, Table 3 and Appendix F | `kunlun` | Recomputes the two preparation groups, the pooled failure rates, and the paired bootstrap interval. See [inputs and requirements](#kunlun-records-in-table-3). |
 | Strip cutoff and resource comparisons, Tables 4, 9 and 10 | `rapido` | In `tablas_tiras/`, `circuit_rows.tex` and `phenomenological_rows.tex` give the table entries. `resources.json` gives the recorded times and memory. |
 | Affine F17 instance, Table 5 and Appendix D | `f17` | Logical masks, implicit comparisons, 1,214 circuit traces in `certificate.jsonl`, and sufficient truncation orders 253,000 and 126,000. [Finite-sector inputs](certificados/sector_f17/README.txt) |
 | 225-qubit pilot, Table 7 | `piloto` | `piloto/piloto_HGP_225_esquinas_20261124.json` contains three deterministic Bernoulli intervals and eight stratified circuit intervals. The latter have simultaneous coverage of at least `1 − 16 exp(−7)` under independent sampling within each stratum. |
@@ -47,6 +48,23 @@ Run `python reproducir.py ACTION` with the action in the middle column. Output p
 | Manuscript and Figures 1–7 | `pdf` | Compiles the PDF with three pdfLaTeX passes. The figures and bibliography are in the TeX source. |
 
 **Software.** The reference runs used Windows x64 and Python 3.12.10. Use Windows for `path25`, the 61-qubit chain checks in `comparaciones`, both splitting runs and strip production. Four actions compile C++17 code. On Windows, `sectores`, `marca-tasas`, `dss-225` and `splitting-225` use Visual Studio x64 Build Tools on a CPU supporting AVX2 and BMI2. On x86-64, `sectores`, `marca-tasas` and `dss-225` also support GNU C++. The PDF requires pdfLaTeX, TikZ, PGFPlots and the other packages in the [preamble](manuscrito/Silent_logical_failure_in_small_set_flip_decoding.tex).
+
+### Kunlun records in Table 3
+
+Use a Python 3.12 environment. The Table 6 environment below already includes these dependencies.
+
+~~~sh
+python -m pip install -r kunlun/requirements.txt
+python reproducir.py kunlun
+~~~
+
+The command downloads about 24 MB from the [pinned source](https://github.com/ZhideLu/Exp_BivariateBicycleCode/tree/09cc674091116ee898f8c8bbb2c9c57817e36f1c/18_4_4) and verifies three SHA-256 hashes before loading any inputs. For an offline run, extract [Wang et al., v1.1.3](https://doi.org/10.5281/zenodo.17706106) and point to its `18_4_4` directory.
+
+~~~sh
+python reproducir.py kunlun --kunlun-dir "/path/to/18_4_4"
+~~~
+
+Both paths compare `kunlun.json` with the archived [reference output](kunlun/results.json). In 63,758 leakage-filtered one-cycle shots, the flag discards 9,895 shots including 164 observed failures. The observed rate falls from 225/63,758 (0.353%) to 61/53,863 (0.113%). The ratio is 3.12 with a nominal paired 95% bootstrap interval of 2.56–3.94. These are observations on the [[18,4,4]] code with noisy terminal readout. [Scoring rule and uncertainty](kunlun/README.md)
 
 ### Recompute the postselection comparisons in Table 6
 
@@ -88,7 +106,7 @@ Table 6 displays those probabilities in units of `1e-18`.
 
 - **Bernoulli, `p=1e-6, q=1e-4`.** The upper endpoint of
   `risk_per_retained_round.lee` in `meister-225.json` is
-  `1.68889439986e-25`, which gives the abstract’s bound of `1.69e-25`.
+  `1.68889439986e-25`, which gives the bound of `1.69e-25` in Table 6.
   The same file gives the risk of the HGP adaptation of Meister’s score
   in `risk_per_retained_round.cluster_geometry`. Both rules discard
   2.58762–2.60134 rounds per million in expectation. [Calculation and reference output](comparaciones/postselection_v2/meister_225/README.md)
@@ -127,18 +145,6 @@ python reproducir.py tiras-2 --previa ../ssf-results/strip-1 --salida ../ssf-res
 
 The first run took 3.32 h on the reference machine, with a 6.5 h budget. The second adds the 523-qubit strip and has a 9 h budget. Each run allows up to 60 GB of output. To regenerate the catalogs themselves, use `python reproducir.py catalogos` (8 h budget, 24 GiB aggregate RAM, 60 GB output). [Strip files](tiras/README.txt)
 
-## Supplements cited in Appendix F
+## Source directories
 
-| Supplement | Location in this distribution |
-| --- | --- |
-| `SOURCE_CUMULANT_CERTIFICATE.zip` | `certificados/f17/` |
-| `FIBRE_CERTIFICATES.zip` | [Circuit fibers and first contact](certificados/fibras/README.txt) in `certificados/fibras/` |
-| `REPRODUCCION_PAPER_20261117_v3.zip` | `certificados/supplement/h1/` and `certificados/supplement/h3/` |
-| `F17_CIRCUIT_SECTOR_20261107.zip` | `certificados/sector_f17/` |
-| `SSF_SECTORES_225_900_20261124.zip` | `sectores/` |
-| `HGP225_PILOT.zip` | `comparaciones/` |
-| `QEC_RARE_EVENT_COMPARISONS_20261124.zip` | `comparaciones/` and the 61-qubit run records in `tiras/workspace/` |
-| `PATH25_VALIDATION_20261106.zip` and `PATH25_CERTIFIED_ESTIMATORS_20261112.zip` | `path25/validacion/` and `path25/estimadores/`, respectively |
-| `STRIP_COMPONENT_CERTIFICATES_20261116.zip` and `T2_1_REPRODUCCION_COMPLETA_20261116.zip` | `tiras/tables/` and `tiras/`, respectively |
-
-The 1,412 full strip catalog fragments are in `REPRODUCCION_SSF_QEC_20261125.zip` in release 4. The same file is also available in the [version 3.1 Zenodo archive](https://doi.org/10.5281/zenodo.24542801). The code and reference output for the postselection comparisons are in `comparaciones/postselection_v2/` in tag `circuit-postselection-v4`.
+The compact package contains the [family-wide rate calculations](certificados/fibras/), [finite-code counts](sectores/), [Kunlun analysis](kunlun/), [comparisons](comparaciones/), [PATH25](path25/) and [strip tables](tiras/tables/). Only the full strip runs require the separate archive in Section 4.
