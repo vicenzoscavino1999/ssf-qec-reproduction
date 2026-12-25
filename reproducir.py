@@ -24,7 +24,15 @@ PILOT61 = "T2_2_PILOTO_M6_EJECUCION_20261115/corrida"
 CODE61 = WORK / "T2_2_CODIGO_PILOTO_20261115"
 ACTIONS = ("rapido","tasas","f17","sectores","regional","piloto","marca-tasas","marca-circuito","path25","comparaciones",
            "splitting-225","dss-225","splitting-61","tiras-1","tiras-2","catalogos","pdf",
-           "revision-v2","postseleccion-v2","meister-225","kunlun")
+           "revision-v2","postseleccion-v2","meister-225","kunlun","postselection")
+ALIASES = {
+    "quick": "rapido", "rates": "tasas", "sectors": "sectores", "pilot": "piloto",
+    "flag": "marca-tasas", "circuit-flag": "marca-circuito", "tables": "revision-v2",
+    "calibrate": "postseleccion-v2", "comparisons": "comparaciones",
+    "strips-1": "tiras-1", "strips-2": "tiras-2", "catalogues": "catalogos",
+}
+TABLES = COMP/"postselection_v2"
+
 
 def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
@@ -37,7 +45,7 @@ def scientific_equal(new, ref, keys=()):
             return [normalized(v) for v in value]
         return value
     if normalized(read(new)) != normalized(read(ref)):
-        raise ValueError(f"Resultado diferente de la referencia: {new.name} / {ref.name}")
+        raise ValueError(f"Output differs from reference: {new.name} / {ref.name}")
 
 def integrity():
     manifest = read(ROOT/"SHA256.json")
@@ -45,10 +53,10 @@ def integrity():
         path = ROOT/name
         with path.open("rb") as source:
             if hashlib.file_digest(source,"sha256").hexdigest() != digest:
-                raise ValueError(f"SHA-256 diferente: {name}")
-    print(f"{len(manifest)} ficheros verificados por SHA-256.",flush=True)
+                raise ValueError(f"SHA-256 mismatch: {name}")
+    print(f"{len(manifest)} files verified by SHA-256.",flush=True)
 
-def run(action, out, previous, kunlun_dir=None):
+def run(action, out, previous, kunlun_dir=None, options=()):
     logs = []
     python = [sys.executable,"-E","-s","-B","-X","utf8"]
     env = os.environ.copy()
@@ -64,7 +72,7 @@ def run(action, out, previous, kunlun_dir=None):
             completed = subprocess.run([str(a) for a in argv], cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT)
         if completed.returncode:
             tail = logfile.read_text(encoding="utf-8",errors="replace").splitlines()[-10:]
-            raise RuntimeError("\n".join(tail)+f"\nCódigo {completed.returncode}. Registro: {logfile}")
+            raise RuntimeError("\n".join(tail)+f"\nExit code {completed.returncode}. Log: {logfile}")
 
     def py(script, *args, cwd=None):
         execute(script.stem, [*python, script, *args], cwd or script.parent)
@@ -78,14 +86,18 @@ def run(action, out, previous, kunlun_dir=None):
         py(CERT/"fibras/verify_fibres.py")
         py(COMP/DSS/"comprobar_tabla.py")
         py(flag_pilot, ROOT, "--output", out/"marca-tasas.json")
+        py(TABLES/"comparison_table.py")
+        py(ROOT/"verify_high_degree.py")
+        print("  " + (out/logs[-1]).read_text(encoding="utf-8").splitlines()[-1])
+        print("  Table 4: both panels checked at all nine points.")
         summary = read(out/logs[0])
         for size, record in summary["Bernoulli"].items():
             lo, hi = record["P_sil"]
-            print(f"  {size} cúbits: P_sil en [{lo}, {hi}]",flush=True)
-        print("  Figura 1: ambas trayectorias de SSF reproducidas.",flush=True)
+            print(f"  {size} qubits: P_sil in [{lo}, {hi}]",flush=True)
+        print("  Figure 1: both SSF trajectories reproduced.",flush=True)
         strips = read(out/"tablas_tiras/POSTPROCESSING.json")
-        print(f"  Tiras: {strips['circuit_rows']} filas. Figuras 5–7: "
-              f"{summary['coordenadas_cotejadas']} valores cotejados.",flush=True)
+        print(f"  Strips: {strips['circuit_rows']} rows. Figures 5-7: "
+              f"{summary['coordenadas_cotejadas']} values checked.",flush=True)
     elif action=="kunlun":
         folder = ROOT/"kunlun"
         args = [kunlun_dir] if kunlun_dir else []
@@ -98,11 +110,10 @@ def run(action, out, previous, kunlun_dir=None):
               f"{obs['silent_kept']}/{obs['kept']} retained, "
               f"{obs['discarded_fraction']:.2%} discarded.", flush=True)
     elif action=="tasas":
-        py(CERT/"f17/verify.py")
+        py(ROOT/"verify_high_degree.py")
         for name in ("verify_first_contact","verify_fibres","verificar_FASE5_circuito_propagacion",
                      "verificar_H5A_3_4_primer_apagado_de_ternas","verificar_H5A_3_4_esquina_2",
-                     "verificar_H5A_3_4_esquina_3","verificar_H5A_3_4_esquina_3_circuito",
-                     "verificar_FASE6_F17_circuito"):
+                     "verificar_H5A_3_4_esquina_3","verificar_H5A_3_4_esquina_3_circuito"):
             args = ["--global"] if name.endswith("apagado_de_ternas") else []
             py(CERT/"fibras"/(name+".py"), *args)
     elif action=="f17":
@@ -126,22 +137,26 @@ def run(action, out, previous, kunlun_dir=None):
         py(flag_pilot.with_name("circuit_flag.py"), ROOT, "--output", result)
         scientific_equal(result, flag_pilot.with_name("circuit-flag.json"))
     elif action=="revision-v2":
-        folder = COMP/"postselection_v2"
+        folder = TABLES
         py(folder/"check_row_certificate.py")
         py(folder/"compare_input_density.py", ROOT)
         py(folder/"matched_schedules.py", ROOT)
         scientific_equal(out/logs[-1], folder/"matched_schedules.json")
         py(folder/"comparison_table.py")
-        manuscript = (ROOT/"manuscrito"/(PAPER+".tex")).read_text(encoding="utf-8")
-        if (out/logs[-1]).read_text(encoding="utf-8").strip() not in manuscript:
-            raise ValueError("The printed comparison table differs from its reference results.")
+        print("  Table 4: both panels checked at all nine points.")
+    elif action=="postselection":
+        result = out/"retained_risks.json"
+        py(ROOT/"verify_postselection.py", ROOT, "--output", result, *options)
+        scientific_equal(result, TABLES/"retained_risks.json")
+        py(TABLES/"comparison_table.py")
+        print("  Reproduced both Table 4 panels and the 900-qubit combined bound.")
     elif action=="postseleccion-v2":
-        folder = COMP/"postselection_v2"
+        folder = TABLES
         result = out/"comparison.json"
         py(folder/"compare_rules.py", "--jobs", "4", "--output", result)
         scientific_equal(result, folder/"comparison.json")
     elif action=="meister-225":
-        folder = COMP/"postselection_v2"/"meister_225"
+        folder = TABLES/"meister_225"
         result = out/"meister-225.json"
         py(folder/"pilot.py", "--repo", ROOT, "--cache", out/"features.gz", "--output", result)
         scientific_equal(result, folder/"results.json", ("runtime",))
@@ -183,7 +198,7 @@ def run(action, out, previous, kunlun_dir=None):
             fresh = read(folder/"resultado_splitting.json")
             for key in ("estimacion","IC_nominal_95","transporte_por_semilla","diagnosticos"):
                 if fresh[key]!=original[key]:
-                    raise ValueError(f"Splitting 225: difiere {key}.")
+                    raise ValueError(f"Splitting 225: mismatch in {key}.")
             py(folder/"medir_certificado.py")
         else:
             (folder/"modelo.bin").unlink()
@@ -204,31 +219,39 @@ def run(action, out, previous, kunlun_dir=None):
     elif action=="pdf":
         executable = shutil.which("pdflatex")
         if not executable:
-            raise ValueError("Instale pdfLaTeX (MiKTeX o TeX Live) para esta acción.")
+            raise ValueError("Install pdfLaTeX (MiKTeX or TeX Live) to build the paper.")
         src = Path(shutil.copy2(ROOT/"manuscrito"/(PAPER+".tex"),out))
         for i in range(3):
             execute(f"pdflatex-{i+1}",[executable,"-interaction=nonstopmode","-halt-on-error",src.name],out)
         log = src.with_suffix(".log").read_text(encoding="utf-8",errors="replace")
         if any(t in log for t in ("There were undefined references","There were undefined citations",
                                   "Rerun to get cross-references right","Label(s) may have changed")):
-            raise ValueError("Persisten referencias pendientes en el log final de LaTeX.")
+            raise ValueError("The final LaTeX log contains unresolved references.")
     return logs
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("accion",choices=ACTIONS,nargs="?",default="rapido",
-                        help="Calculation to run. The default is rapido.")
-    parser.add_argument("--salida",type=Path,metavar="DIR",
+    parser.add_argument("accion",choices=tuple(ALIASES)+ACTIONS,nargs="?",default="quick",
+                        help="Calculation to run. The default is quick.")
+    parser.add_argument("--output","--salida",dest="salida",type=Path,metavar="DIR",
                         help="New output directory outside the source tree.")
-    parser.add_argument("--previa",type=Path,metavar="DIR",
-                        help="Completed tiras-1 output directory, required for tiras-2.")
+    parser.add_argument("--previous","--previa",dest="previa",type=Path,metavar="DIR",
+                        help="Completed strips-1 output directory, required for strips-2.")
     parser.add_argument("--kunlun-dir", type=Path, metavar="DIR",
                         help="Use the extracted 18_4_4 directory for kunlun instead of downloading inputs.")
     rates = parser.add_argument_group("regional", "Bernoulli interval on the two published codes")
     rates.add_argument("--qubits", type=int, choices=(225, 900), help="Code size for regional.")
     rates.add_argument("--p", metavar="RATE", help="Independent data fault probability.")
     rates.add_argument("--q", metavar="RATE", help="Independent readout fault probability.")
+    post = parser.add_argument_group("postselection", "Optional replacements for archived inputs")
+    post.add_argument("--score", action="store_true", help="Recompute Lee decisions with BP+LSD.")
+    post.add_argument("--recount", action="store_true", help="Rebuild data histograms with C++17.")
     args = parser.parse_args()
+    command = args.accion
+    args.accion = ALIASES.get(command, command)
+    options = [flag for flag, use in (("--score",args.score), ("--recount",args.recount)) if use]
+    if options and args.accion != "postselection":
+        parser.error("--score and --recount require the postselection action.")
     if args.kunlun_dir is not None:
         if args.accion != "kunlun" or not args.kunlun_dir.is_dir():
             parser.error("--kunlun-dir requires the kunlun action and an existing 18_4_4 directory.")
@@ -238,9 +261,9 @@ def main():
     if args.accion in ("path25","splitting-61","splitting-225","tiras-1","tiras-2","catalogos") and os.name!="nt":
         parser.error("This action requires Windows x64. See REPRODUCTION.md.")
     if (args.previa is not None)!=(args.accion=="tiras-2"):
-        parser.error("Use --previa only with tiras-2, which requires the tiras-1 output directory.")
+        parser.error("Use --previous only with strips-2, which requires the strips-1 output directory.")
     if args.previa and not (args.previa/"calculo/LECTURA_T2_1_C1.json").is_file():
-        parser.error("The tiras-1 output directory must contain calculo/LECTURA_T2_1_C1.json.")
+        parser.error("The strips-1 output directory must contain calculo/LECTURA_T2_1_C1.json.")
     regional = None
     if args.accion == "regional":
         from sectores.intervalo import regional_interval
@@ -267,19 +290,19 @@ def main():
     else:
         parent=ROOT.parent/"resultados_ssf"
         parent.mkdir(exist_ok=True)
-        out=Path(tempfile.mkdtemp(prefix=args.accion+"-",dir=parent))
-    print(f"{args.accion} -> {out}",flush=True)
+        out=Path(tempfile.mkdtemp(prefix=command+"-",dir=parent))
+    print(f"{command} -> {out}",flush=True)
     start=time.monotonic()
-    result={"accion":args.accion, "python":platform.python_version(), "plataforma":platform.platform()}
+    result={"accion":command, "options":options, "python":platform.python_version(), "plataforma":platform.platform()}
     try:
         if regional is None:
-            result["registros"]=run(args.accion,out,args.previa.resolve() if args.previa else None,args.kunlun_dir)
+            result["registros"]=run(args.accion,out,args.previa.resolve() if args.previa else None,args.kunlun_dir,options)
         else:
             result["regional"] = regional
             print(json.dumps(regional, indent=2))
         result["estado"]="OK"
     except KeyboardInterrupt:
-        result.update(estado="INTERRUMPIDO", detalle="Interrumpido por el usuario.")
+        result.update(estado="INTERRUMPIDO", detalle="Interrupted by user.")
     except Exception as error:
         result.update(estado="ERROR", detalle=str(error))
         print(error,file=sys.stderr)

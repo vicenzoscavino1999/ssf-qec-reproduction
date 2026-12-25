@@ -4,10 +4,12 @@ At independent Bernoulli rates \(p=10^{-6}\) and \(q=10^{-4}\), Lee's published 
 
 | Rule at matched discard | Deterministic interval for silent risk per retained round |
 | --- | --- |
-| Lee cluster score at the calibrated cutoff | \([4.27266\times10^{-28},\,1.68890\times10^{-25}]\) |
+| Lee cluster score at the calibrated cutoff | \([4.27394\times10^{-28},\,4.27395\times10^{-28}]\) |
 | HGP adaptation of Meister's cluster distance | \([3.20481\times10^{-20},\,1.65255\times10^{-18}]\) |
 
-The common discard probability lies between 2.58762 and 2.60134 per million attempts. Dividing the unrounded lower endpoint for the geometry score by the upper endpoint for Lee gives a risk factor greater than 189,750. These are bounds on the true probabilities of the specified rules on this finite code.
+The common discard probability lies between 2.58762 and 2.60134 per million attempts. Dividing the unrounded lower endpoint for the geometry score by the upper endpoint for Lee gives a risk factor greater than 74,900,000. These are bounds on the true probabilities of the specified rules on this finite code.
+
+The table uses the [five-data refinement](../retained_risks.json) for Lee. The local file [results.json](results.json) gives the geometry interval and an intermediate Lee bound that charges the full tail from six data faults onward. The short-run calculation resolves that tail further. Both calculations use the same calibrated cutoff.
 
 ## What the geometry score measures
 
@@ -45,10 +47,11 @@ The same census tightens the Bernoulli row for the seven-check rule. It keeps 32
 
 ## Reproduce
 
-From tag `circuit-postselection-v4`, install the pinned Python 3.12 dependencies described in the [reproduction guide](../../../REPRODUCTION.md). From the repository root run
+Install the pinned Python 3.12 dependencies described in the [reproduction guide](../../../REPRODUCTION.md). From the repository root run
 
 ~~~sh
 python reproducir.py meister-225
+python reproducir.py postselection
 ~~~
 
-The launcher builds the input catalogue and scores 347,548 distinct syndromes using one BP+LSD thread. It writes `meister-225.json` in the run directory and compares the scientific output with `results.json` next to this guide. The original isolated run took 131 seconds on the Windows CPU. Stage timings and the processor are recorded separately for each run.
+The first command builds the input catalogue and scores 347,548 distinct syndromes using one BP+LSD thread. It writes `meister-225.json` in the run directory and compares the scientific output with `results.json` next to this guide. The original isolated run took 131 seconds on the Windows CPU. Stage timings and the processor are recorded separately for each run.

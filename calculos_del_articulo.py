@@ -119,18 +119,18 @@ def opening_figure():
 
 def affine_17():
     n, m = 177157, 88434
-    p, q = F("5e-33"), F("2e-11")
+    p, q = F("1.25e-29"), F("2e-10")
     zp = p/(1-p)
     pair = zp**34/(1+zp**34)
     classes = 5202*p**17*(1-(n-17)*p-m*q)
-    R = n*F("2e-16")+m*F("2.057e-11")
-    assert pair > F("5.82e-1099") and classes > F("3.96e-546") and R < F("1.82e-6")
-    for order, mass in [(253000,pair),(126000,classes)]:
+    R = n*F("4.148e-16")+m*F("2.081e-10")
+    assert pair > F("1.97e-983") and classes > F("2.31e-488") and R < F("1.841e-5")
+    for order, mass in [(227000,pair),(113000,classes)]:
         assert exp_lower(F(".01")*(order+1))*mass > 5120*R
     # D.3: mismo polinomio geométrico, tasas actuales del circuito afín.
     geom = runpy.run_path(str(ROOT / "certificados/sector_f17/verify_budget.py"))
     bounds, poly = geom["bounds"], geom["polynomial"]
-    rc, rm = F("5e-33"), F("2e-11")
+    rc, rm = F("3.5e-31"), F("2e-10")
     pw, pa = 2*rc/3, 8*rc/15
     zw, zc = pw/(1-pw), pa/(1-pa)
     theta = (1-(1-2*pw)**19*((15-16*rc)/(15-8*rc))**35*(1-2*rm))/2
@@ -144,8 +144,8 @@ def affine_17():
     assert 0 < w0 <= 1 and 0 < ordinary <= 1 and 0 < rl <= ru < 1 and 0 < sl <= su < 1
     lower = (306*w0*(17*zw+zc)**14*(2*zw+zc)*tl**3*ordinary
              *(1-ru)**14*(1-su)*poly(rl/(1-rl),sl/(1-sl)))
-    assert lower > F("1.02e-499")
-    return {"cortes_suficientes":[253000,126000], "L_fin_mayor_que":"1.02e-499"}
+    assert lower > F("4.86e-469")
+    return {"cortes_suficientes":[227000,113000], "L_fin_mayor_que":"4.86e-469"}
 
 def comparisons():
     splitting = COMPARACIONES / "SPLITTING_HGP_225_VV_20261124"
@@ -194,7 +194,7 @@ def plot_coordinates():
         return tex[tex.rindex(r"\begin{figure",0,stop):stop]
     split = read(COMPARACIONES/"SPLITTING_HGP_225_VV_20261124/resultado_splitting.json")
     section = tex.split(r"\label{sec:splitting-comparison}", 1)[1].split(r"\section{", 1)[0]
-    printed = re.search(r"splitting estimate of \$([\d.]+)\\cdot10\^\{-16\}", section)[1]
+    printed = re.search(r"splitting estimate of (?:about )?\$([\d.]+)\\cdot10\^\{-16\}", section)[1]
     number(printed, 10**16*F(str(split["estimacion"])))
     strips = read(ROOT/"tiras/tables/results/circuit.json")["instancias"]
     def cell(length, power):
@@ -230,7 +230,6 @@ if __name__ == "__main__":
     sys.set_int_max_str_digits(100000)
     coordinates = plot_coordinates()
     data = {"Bernoulli":finite_codes(), "F17":affine_17(), "splitting":comparisons(),
-            "opening_figure":opening_figure(), "coordenadas_cotejadas":coordinates,
-            "coordenadas_cotejadas_figuras_4_5_6":coordinates}  # Zenodo v2 field name
+            "opening_figure":opening_figure(), "coordenadas_cotejadas":coordinates}
     print(json.dumps(data, indent=2))
 

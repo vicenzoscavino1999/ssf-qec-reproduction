@@ -1,7 +1,12 @@
-Uniform (17,18) source-cumulant certificate
-=========================================
+Earlier (17,18) source-cumulant certificate
+===========================================
 
-The Bernoulli rectangle for the whole family is p <= 5e-33 and q <= 2e-11.
+Run python reproducir.py rates from the package root for the current
+Bernoulli and circuit bounds. The self-contained calculation is in
+../../verify_high_degree.py. This directory preserves the derivations
+and numerical inputs of the earlier certificate.
+
+The earlier Bernoulli rectangle is p <= 5e-33 and q <= 2e-11.
 From this directory, run the following command with Python 3.10 or later
 and assertions enabled. The verifier imports modules from the ZIP inside
 certificate/ and uses only the standard library.

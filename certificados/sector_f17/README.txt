@@ -1,7 +1,7 @@
 Finite circuit sector on the affine F17 instance
 ===============================================
 
-Appendix D.3 uses a finite classification at r_c = 5e-33 and r_m = 2e-11.
+Appendix D.3 uses a finite classification at r_c = 3.5e-31 and r_m = 2e-10.
 The f17 action in ../../REPRODUCTION.md rebuilds its traces and evaluates
 the finite-sector lower bound at those rates.
 
@@ -12,7 +12,7 @@ with Python 3.10 or later and assertions enabled.
 
 The 1,214 retained backgrounds contain 28,829 states including the stopping
 states. Of these backgrounds, 810 are silent and 404 are detectable. Each
-silent history leaves the same 34-line residual. Table 5 breaks down the
+silent history leaves the same 34-line residual. Table 6 breaks down the
 536 backgrounds outside the empty case and the first two retained families.
 
 To generate a new trace file, run the producer and the verifier in order.
